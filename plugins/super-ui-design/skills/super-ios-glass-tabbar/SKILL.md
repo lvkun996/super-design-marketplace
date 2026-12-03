@@ -3,44 +3,44 @@ name: super-ios-glass-tabbar
 description: Design or refine floating mobile tab bars with a translucent iOS glass capsule, clear active state, and consistent icons. Use for tab-bar UI implementation or visual polish; not for unrelated navigation systems.
 ---
 
+
 # Super iOS Glass Tab Bar
 
-Use this skill when implementing or refining a mobile bottom tab bar based on the app's floating glass capsule: a translucent rounded rail, a subtle gray selected capsule, compact icons and labels, and a safe-area-aware position.
+Use this skill to refine floating mobile bottom navigation with a translucent rail, horizontal capsules for press and selection, and outline icons with optional visible labels.
 
-## Design recipe
+## Design and behavior
 
-- Keep destinations in equal-width slots inside one floating, fully rounded rail. For a four-item mobile bar, a useful starting point is a 68px rail, 5px inner padding, and `min(480px, calc(100% - 32px))` width. Adapt dimensions to the host app and label lengths.
-- Float the rail above the device home indicator using `env(safe-area-inset-bottom)`. Add enough bottom padding to scrollable page content so the bar does not cover the final item.
-- Give the rail a low-opacity cool white surface, a thin light edge, a restrained shadow, and a backdrop blur. The current reference uses `rgba(250, 250, 252, .24)` with `blur(12px) saturate(150%)`. Keep page content visible through the material; avoid raising opacity or blur until it looks like an opaque toolbar.
-- Place one rounded selected-state capsule behind the tab contents. Use `rgba(224, 224, 228, .3)` without an additional backdrop blur, border, or shadow. Keep it inside the selected slot with a small inset; it must not cover neighboring labels or icons.
-- Use `#1c1c1e` for inactive content and `#007aff` as the single blue accent for the selected icon and label. Maintain readable contrast over the translucent surface.
-- Prefer one stable outline icon per destination. Avoid switching one icon from outline to solid on selection when the glyphs have visibly different weight or geometry. Icons should inherit `currentColor`; clear unintended filters, text shadows, backgrounds, or inherited effects that can cause dark blocks or halos.
+- Use equal-width slots inside one fully rounded, translucent rail. Respect bottom and side safe areas. Reserve enough space beneath scrollable content to expose its last item above the bar.
+- Keep both highlights visibly wider than tall, especially with five tabs. Start with the slot width minus 4px, then use `aspect-ratio: 1.38` and cap the height at rail height minus 8px. A fixed rail-relative highlight height becomes nearly circular as the slots narrow. Center each capsule vertically and keep it within its slot.
+- On pointer-down over an unselected tab, show a shallow gray capsule behind its contents. Use `:active` or equivalent press state so it disappears on release or cancellation. Mark selection with a brighter translucent white capsule and use the same near-black icon and label color in both states on a light rail. Pressing the already-selected tab can use a slight scale for feedback without drawing a second capsule over it.
+- Keep one moving selection indicator below the tab contents, with `pointer-events: none` in an isolated stacking context. Measure the selected slot width and offset, center and clamp the indicator within the rail, and recompute on route changes and resize. Enable the position and width transitions after initial measurement. The pressed capsule can use a tab pseudo-element inset 2px on either side, behind the content.
+- Preserve navigation semantics, routes, accessible names, and the icon family. Use the same outline glyph in both states and inherit `currentColor`. For recognizable destinations, try a vertically centered 34px icon with its label visually hidden and available to assistive technology. Use a 25px icon with a visible 11px label when the destination needs text. Verify the 34px icon fits the narrowest supported five-tab rail. If a halo appears, inspect the glyph, pseudo-elements, filters, shadows and stacking order before changing colors.
+- Give the rail an opaque fallback where backdrop filters are unsupported. Honor reduced transparency with an opaque neutral rail, white selection and a distinct pale gray press state. Honor reduced motion by disabling the indicator slide and press transitions.
+- Check the actual rendered press and selected states on both white and lightly tinted content. Verify all destinations, a narrow five-tab layout, safe-area spacing, and content clearance. Distinguish browser simulation from device verification.
 
-## Implementation guidance
+## Liquid glass selection motion
 
-- First inspect the app's existing tab markup, icon source, cascade order, safe-area handling, and reduced-motion/transparency rules. Make the smallest scoped change and account for later overrides in the stylesheet.
-- Keep the moving/selected capsule behind tab items, non-interactive, and within an isolated stacking context. The capsule should not intercept taps. Center it vertically with `top: 50%` and `translate3d(x, -50%, 0)`; use `calc(100% - 6px)` height. Measure the selected item for width and horizontal offset, subtract 4px from the slot width, and clamp the capsule within the rail. Recalculate after route changes and resize; enable transitions only after initial geometry is measured.
-- Animate capsule position and width for 330ms with `cubic-bezier(.22, .78, .24, 1)`. Keep one moving indicator rather than separate overlapping selected backgrounds.
-- Use 25px icons and 11px labels with weight 600, a 3px icon-label gap, and `4px 2px` item padding. Give tab contents a higher stacking level than the indicator.
-- When diagnosing unexplained black patches, inspect the rendered icon glyph/font, computed `color`, pseudo-elements, filters/shadows, transforms, stacking order, and backdrop-filter support. Fix the responsible layer instead of hiding it with a broad black/white override.
-- Preserve the app's existing navigation semantics, active-route behavior, labels, and icon family unless the user asks to change them.
-- Provide an opaque `#f8f8fa` rail when backdrop filtering is unsupported. Respect `prefers-reduced-transparency` by removing backdrop filters and using an opaque `#f2f2f7` neutral rail/capsule. Respect `prefers-reduced-motion` by disabling capsule transitions.
-- Verify the actual mobile-sized rendering when visual acceptance matters. Check all destinations, selected and unselected states, narrow widths, safe-area clearance, and page-content clearance. Report source-only or build checks separately from visual verification.
+Use this variant when the brief calls for the moving lens from Hardik Gondhiya's Figma Riff “UI Liquid Glass Menu” or for a similar refractive tab transition. The same translucent lens glides between fixed icons. As its curved edge crosses an icon, the covered strokes visibly bend and spread outward, with a narrow warm and cyan fringe at the rim. The icon is crisp again when the lens settles.
 
-## Reference values from the source design
+- Animate the existing selection capsule from its current rendered position to the new selected slot. For visible refraction, start with 450ms and `cubic-bezier(.333333, 0, .666667, 1)`. This gradually accelerates and decelerates, with the capsule halfway through its travel at half the duration. Tune the time spent crossing the glyph as well as the total duration. The base slide's front-loaded easing can cross most of a glyph early even at a longer duration. If the user selects another tab mid-flight, retarget from the current position and cancel the previous optical transition. Update navigation and active semantics immediately.
+- Keep the capsule fill behind the contents. For the optical pass, use a decorative layer clipped to the moving capsule and registered to the fixed icon coordinates. Use distance to the curved capsule boundary to remap the underlying icon samples along the local surface normal. Increase displacement nonlinearly toward the rim so the crossing stroke fans outward while its inner segment stays connected and sharp. Sample red, green and blue at slightly different distances to produce warm and cyan fringes at peak curvature. Use only enough smoothing for antialiasing. Inspect a mid-crossing frame with a cornered outline such as a cube: its near face stays recognizable and its far edges curve and widen into the lens boundary. Ramp the optical effect down to zero as the lens settles. Keep labels and the rest of each icon crisp. If using a duplicate icon layer, make it non-interactive and hidden from assistive technology, and mask the original where the refracted copy replaces it to prevent doubled strokes.
+- For a 25px outline icon, try an inner rim band about 8–12px wide and 4–6px of peak sample displacement at the rim. The five-tab preview used a 9px band with peak red, green, and blue offsets of 5.6px, 4.7px, and 3.7px. Compare at the same displacement when moving to 34px icons, then tune the effect at normal speed on the target platform. Use the current rendered lens geometry for the optical pass. Time the strength around actual rim–glyph overlap, especially on adjacent switches where the optical layer can cross a glyph early or late in the slide.
+- Use the ordinary capsule slide when localized refraction is unavailable or reduced transparency is requested. With reduced motion, place the capsule at the destination immediately and omit the optical pass.
+- Check adjacent and non-adjacent switches in both directions, fast taps during a transition, and the settled state. At normal speed, look for the outline to visibly bend and spread as the rim crosses it. Scrub to the crossing frame and compare the shape with the original glyph. The crossing strokes should curve while the uncovered strokes stay sharp. Check that the deformation and fringe disappear at rest, with no doubled glyph, persistent halo, or clipped highlight at either end of a narrow five-tab rail.
 
-Updated from the current online-excel tab bar on 2026-10-14. These are starting values, not universal requirements:
+## Reference values
+
+These starting values combine the online-excel five-tab design with the liquid-glass refinements checked in the local Chrome preview. Adapt them to the product and the user's reference.
 
 | Part | Reference |
 | --- | --- |
-| Mobile rail | 68px high; 5px padding; width `min(480px, calc(100% - 32px))`; radius 999px |
-| Rail material | `rgba(250, 250, 252, .24)`; `blur(12px) saturate(150%)` |
-| Rail edge / shadow | `1px solid rgba(255, 255, 255, .9)`; `0 2px 12px rgba(0, 0, 0, .06), inset 0 1px 0 rgba(255, 255, 255, .65)` |
-| Selected capsule | Height `calc(100% - 6px)`; measured slot width minus 4px; fully rounded |
-| Selected material | `rgba(224, 224, 228, .3)`; no separate blur, border, or shadow |
-| Inactive / active color | `#1c1c1e` / `#007aff` |
-| Icon / label | 25px / 11px; label weight 600; gap 3px |
-| Indicator transition | 330ms; `cubic-bezier(.22, .78, .24, 1)`; position and width |
+| Rail geometry | 60px tall, 3px inner padding, 999px radius, width `min(480px, calc(100% - 20px - var(--safe-left) - var(--safe-right)))` |
+| Rail surface | `rgba(238, 238, 242, .36)` with `blur(12px) saturate(150%)`, a thin white edge and a restrained shadow |
+| Capsule geometry | Slot width minus 4px, 1.38:1 width-to-height ratio, max height 52px on a 60px rail, fully rounded |
+| Pressed / selected fill | `rgba(216, 216, 222, .65)` / `rgba(255, 255, 255, .88)`, with no extra blur, border or shadow |
+| Icon and label color on light rails | `#1c1c1e` in both states |
+| Icon-only layout | 34px centered outline icon with an accessible name |
+| Labeled layout | 25px icon and 11px label, label weight 600, 3px gap |
+| Base slide | 330ms, `cubic-bezier(.22, .78, .24, 1)` for position and width |
+| Refractive slide | 450ms, `cubic-bezier(.333333, 0, .666667, 1)` for position and width |
 | Bottom offset | `max(12px, calc(env(safe-area-inset-bottom, 0px) + 10px))` |
-
-Use the current product's design system and user-provided reference when they differ from these values.
